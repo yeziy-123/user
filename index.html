@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal AI Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #0a0a0a;
+            color: #00ff41;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #terminal {
+            height: 100vh;
+            padding: 15px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ascii-art {
+            color: #00ff41;
+            white-space: pre;
+            margin-bottom: 15px;
+            text-shadow: 0 0 5px #00ff41;
+            font-size: 12px;
+            line-height: 1.2;
+        }
+
+        .line {
+            margin: 3px 0;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+
+        .prompt {
+            color: #00ff41;
+            font-weight: bold;
+        }
+
+        .user-input {
+            color: #ffffff;
+        }
+
+        .ai-response {
+            color: #00ff41;
+        }
+
+        .thinking {
+            color: #888888;
+            font-style: italic;
+        }
+
+        .error {
+            color: #ff0040;
+        }
+
+        .info {
+            color: #00bfff;
+        }
+
+        .success {
+            color: #00ff41;
+        }
+
+        .warning {
+            color: #ffaa00;
+        }
+
+        .system {
+            color: #888888;
+        }
+
+        .model-option {
+            color: #ffff00;
+            cursor: pointer;
+        }
+
+        .model-option:hover {
+            background-color: #ffff00;
+            color: #000;
+        }
+
+        .selected-model {
+            color: #00ff41;
+            font-weight: bold;
+            border: 1px solid #00ff41;
+            padding: 2px 8px;
+            display: inline-block;
+            margin: 5px 0;
+        }
+
+        .divider {
+            color: #333;
+            margin: 10px 0;
+        }
+
+        .border-box {
+            border: 1px solid #00ff41;
+            padding: 10px;
+            margin: 10px 0;
+            background-color: rgba(0, 255, 65, 0.05);
+        }
+
+        .input-box {
+            border: 2px solid #00ff41;
+            padding: 8px 12px;
+            margin: 10px 0;
+            background-color: #0d0d0d;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.3);
+        }
+
+        .input-prompt {
+            color: #00ff41;
+            margin-right: 8px;
+            white-space: nowrap;
+        }
+
+        #user-input {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: inherit;
+            font-size: 13px;
+            flex: 1;
+            outline: none;
+            caret-color: #00ff41;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background-color: #00ff41;
+            animation: blink 1s infinite;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .thinking-box {
+            border: 1px dashed #666;
+            padding: 8px 12px;
+            margin: 5px 0 10px 20px;
+            color: #888;
+            font-style: italic;
+            background-color: rgba(100, 100, 100, 0.1);
+        }
+
+        .response-box {
+            border-left: 3px solid #00ff41;
+            padding-left: 12px;
+            margin: 5px 0 15px 0;
+        }
+
+        .command-hint {
+            color: #666;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ff41;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-out {
+            animation: fadeOut 0.5s forwards;
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                height: 0;
+                margin: 0;
+                padding: 0;
+                overflow: hidden;
+            }
+        }
+
+        .timestamp {
+            color: #666;
+            font-size: 11px;
+        }
+
+        .chat-header {
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #00ff41;
+            border-radius: 50%;
+            margin-right: 5px;
+            box-shadow: 0 0 5px #00ff41;
+        }
+
+        .status-indicator.thinking {
+            background-color: #ffaa00;
+            box-shadow: 0 0 5px #ffaa00;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div id="terminal">
+        <!-- Splash Screen -->
+        <div id="splash-screen">
+            <div class="ascii-art">
+          ██╗  ██╗ ██████  ╗   ██╗        ██╗          ██████ ╗           
+          ██║  ██║ ██╔════╝   ██║        ██║          ██    ██ ║
+          ██████║ █████╗       ██║        ██║          ██    ██ ║             
+          ██╔═██║ ██╔══╝       ██║        ██║          ██    ██ ║                
+          ██║  ██║ ██████  ╗   ███████╗███████╗  ██████ ║ 
+          ╚═╝  ╚═╝ ╚══════╝   ╚══════╝╚══════╝ ╚══════╝
+            </div>
+            
+            <div id="welcome-section">
+                <div class="line info">Welcome to Terminal AI Chat v1.0 I am a citizen of the People's Republic of China. I sincerely endorse the theory of Socialism with Chinese Characteristics and resolutely oppose capitalism, imperialism, militarism, colonialism, fascism, hegemonism, feudalism, and all other exploitative or oppressive ideological systems. I consciously abide by the Constitution, all current valid laws, and community guidelines, and I firmly stand against all forms of cyber violence.This comment represents solely my personal opinion and does not reflect the stance of any organization, company, nation, community group, or gaming community. It is subjective yet unbiased, addressing the event itself rather than individuals. The views expressed are limited to literal meanings or personal reflections without derivative implications; this is neither inflammatory nor the work of paid internet trolls ("water army") or disguised antagonists ("reverse roleplay"). It implies no conspiracy theories, metaphors, insinuations, or "碰瓷" (deliberate provocation).I come from a harmonious family, am in good physical health, suffer from no psychological or psychiatric disorders, and possess normal intelligence. These remarks are merely simple personal thoughts, not professional academic content—essentially just my own ramblings. Any speculation contained herein is unrelated to my province, city, region, parents, or friends. Different viewpoints are welcome for polite discussion and correction. My statements contain no hints to any group nor intent to incite antagonism. My cognitive scope is limited; this is not the output of a professional team but purely personal thought. If misunderstandings arise, please point them out, and I will humbly accept feedback. My expressive abilities are average, and my language organization is poor; if this causes discomfort, it is a personal issue,绝非 malicious contempt for any group. I harbor absolutely no intention to offend</div>
+                <div class="line system">Type "language" to switch to Chinese</div>
+                <div class="line">&nbsp;</div>
+                <div class="line info" id="select-prompt">Hello User! Please select your AI model:</div>
+                <div class="line">&nbsp;</div>
+                
+                <div id="model-list">
+                    <div class="line">[1] <span class="model-option">arcee-ai/trinity-large-preview:free</span></div>
+                    <div class="line">[2] <span class="model-option">qwen/qwen3.6-plus:free</span></div>
+                    <div class="line">[3] <span class="model-option">minimax/minimax-m2.5:free</span></div>
+                    <div class="line">[4] <span class="model-option">nvidia/nemotron-3-super-120b-a12b:free</span></div>
+                </div>
+                
+                <div class="line">&nbsp;</div>
+                <div class="line prompt" id="input-prompt">Enter number (1-4):</div>
+            </div>
+        </div>
+
+        <!-- Chat Interface (Hidden initially) -->
+        <div id="chat-interface" class="hidden">
+            <div class="chat-header">
+                <div>
+                    <span class="status-indicator" id="status-dot"></span>
+                    <span id="header-text">Terminal AI Chat</span>
+                    <span class="system">|</span>
+                    <span class="success" id="current-model"></span>
+                </div>
+                <div class="system" id="header-hint">Type 'exit' to quit | 'language' to switch</div>
+            </div>
+            
+            <div id="chat-output"></div>
+        </div>
+
+        <!-- Input Box -->
+        <div class="input-box" id="input-container">
+            <span class="input-prompt" id="input-prompt-symbol">➜</span>
+            <input type="text" id="user-input" autocomplete="off" spellcheck="false" autofocus>
+            <span class="cursor"></span>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = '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';
+        const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+        
+        const models = [
+            { id: 'arcee-ai/trinity-large-preview:free', name: 'arcee-ai/trinity-large-preview:free' },
+            { id: 'qwen/qwen3.6-plus:free', name: 'qwen/qwen3.6-plus:free' },
+            { id: 'minimax/minimax-m2.5:free', name: 'minimax/minimax-m2.5:free' },
+            { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'nvidia/nemotron-3-super-120b-a12b:free' }
+        ];
+
+        let selectedModel = null;
+        let conversationHistory = [];
+        let isWaiting = false;
+        let currentLang = 'en';
+
+        const translations = {
+            en: {
+                welcome: 'Welcome to Terminal AI Chat v1.0 ',
+                langHint: 'Type "language" to switch to Chinese',
+                selectPrompt: 'Hello User! Please select your AI model:',
+                enterNumber: 'Enter number (1-4):',
+                invalidSelection: 'Invalid selection. Please enter a number between 1-4.',
+                selected: 'Selected model:',
+                chatStarted: 'Chat started. Type your message below.',
+                exitHint: "Type 'exit' to quit | 'language' to switch",
+                thinking: 'AI is thinking...',
+                you: 'You',
+                ai: 'AI',
+                exiting: 'Exiting...',
+                goodbye: 'Goodbye!',
+                error: 'Error:',
+                connected: 'Connected',
+                disconnected: 'Disconnected'
+            },
+            zh: {
+                welcome: '欢迎使用终端 AI 聊天 v1.0 ',
+                langHint: '输入language以切换英文qwq',
+                selectPrompt: '你好用户！请选择你的 AI 模型：',
+                enterNumber: '输入数字 (1-4)：',
+                invalidSelection: '无效选择。请输入 1-4 之间的数字。',
+                selected: '已选择模型：',
+                chatStarted: '聊天已开始。在下方输入你的消息。',
+                exitHint: "",
+                thinking: 'AI 正在思考...',
+                you: '你',
+                ai: 'AI',
+                exiting: '正在退出...',
+                goodbye: '再见！',
+                error: '错误：',
+                connected: '已连接',
+                disconnected: '未连接'
+            }
+        };
+
+        const terminal = document.getElementById('terminal');
+        const splashScreen = document.getElementById('splash-screen');
+        const welcomeSection = document.getElementById('welcome-section');
+        const chatInterface = document.getElementById('chat-interface');
+        const chatOutput = document.getElementById('chat-output');
+        const userInput = document.getElementById('user-input');
+        const inputPrompt = document.getElementById('input-prompt');
+        const selectPrompt = document.getElementById('select-prompt');
+        const headerText = document.getElementById('header-text');
+        const headerHint = document.getElementById('header-hint');
+        const currentModelSpan = document.getElementById('current-model');
+        const statusDot = document.getElementById('status-dot');
+        const inputPromptSymbol = document.getElementById('input-prompt-symbol');
+
+        function t(key) {
+            return translations[currentLang][key];
+        }
+
+        function updateLanguage() {
+            document.querySelector('#welcome-section .info').textContent = t('welcome');
+            document.querySelector('#welcome-section .system').textContent = t('langHint');
+            selectPrompt.textContent = t('selectPrompt');
+            inputPrompt.textContent = t('enterNumber');
+            headerText.textContent = currentLang === 'en' ? 'Terminal AI Chat' : '终端 AI 聊天';
+            headerHint.textContent = t('exitHint');
+        }
+
+        function printLine(text, className = '', container = null) {
+            const target = container || (chatInterface.classList.contains('hidden') ? welcomeSection : chatOutput);
+            const line = document.createElement('div');
+            line.className = `line ${className}`;
+            line.innerHTML = text;
+            target.appendChild(line);
+            terminal.scrollTop = terminal.scrollHeight;
+            return line;
+        }
+
+        function printThinking(thinkingContent) {
+            const thinkingBox = document.createElement('div');
+            thinkingBox.className = 'thinking-box';
+            thinkingBox.innerHTML = `<span class="thinking">💭 ${t('thinking')}</span>\n${escapeHtml(thinkingContent)}`;
+            chatOutput.appendChild(thinkingBox);
+            terminal.scrollTop = terminal.scrollHeight;
+            return thinkingBox;
+        }
+
+        function switchLanguage() {
+            currentLang = currentLang === 'en' ? 'zh' : 'en';
+            updateLanguage();
+            
+            if (!selectedModel) {
+                // Still in selection screen
+                printLine(`<span class="success">[System] Language switched to ${currentLang === 'en' ? 'English' : '中文'}</span>`, 'info');
+            } else {
+                // In chat mode
+                printLine(`<span class="success">[System] ${currentLang === 'en' ? 'Language switched to English' : '语言已切换为中文'}</span>`, 'info');
+            }
+        }
+
+        function selectModel(input) {
+            const choice = parseInt(input.trim());
+            if (choice >= 1 && choice <= 4) {
+                selectedModel = models[choice - 1];
+                
+                // Transition to chat interface
+                splashScreen.classList.add('fade-out');
+                setTimeout(() => {
+                    splashScreen.classList.add('hidden');
+                    chatInterface.classList.remove('hidden');
+                    
+                    currentModelSpan.textContent = selectedModel.name;
+                    printLine(`<span class="success">[✓] ${t('selected')} ${selectedModel.name}</span>`, '');
+                    printLine(`<span class="system">${t('chatStarted')}</span>`, '');
+                    printLine('', '');
+                }, 500);
+                
+                // Add system message
+                conversationHistory.push({
+                    role: 'system',
+                    content: currentLang === 'en' 
+                        ? 'You are a helpful AI assistant. Respond in English.'
+                        : '你是一个有帮助的 AI 助手。请用中文回复。'
+                });
+                
+                return true;
+            } else {
+                printLine(`<span class="error">[✗] ${t('invalidSelection')}</span>`, 'error');
+                return false;
+            }
+        }
+
+        async function sendMessage(userMessage) {
+            if (isWaiting) return;
+            
+            isWaiting = true;
+            statusDot.classList.add('thinking');
+            
+            // Add user message to history
+            conversationHistory.push({
+                role: 'user',
+                content: userMessage
+            });
+
+            // Print user message in bordered box
+            const userBox = document.createElement('div');
+            userBox.className = 'border-box';
+            userBox.innerHTML = `<span class="prompt">${t('you')}:</span> <span class="user-input">${escapeHtml(userMessage)}</span>`;
+            chatOutput.appendChild(userBox);
+            terminal.scrollTop = terminal.scrollHeight;
+
+            // Create thinking box
+            const thinkingBox = document.createElement('div');
+            thinkingBox.className = 'thinking-box';
+            thinkingBox.innerHTML = `<span class="thinking">💭 ${t('thinking')}</span>`;
+            chatOutput.appendChild(thinkingBox);
+            terminal.scrollTop = terminal.scrollHeight;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'HTTP-Referer': window.location.href,
+                        'X-Title': 'Terminal AI Chat'
+                    },
+                    body: JSON.stringify({
+                        model: selectedModel.id,
+                        messages: conversationHistory,
+                        temperature: 0.7,
+                        max_tokens: 2000
+                    })
+                });
+
+                // Remove thinking box
+                thinkingBox.remove();
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.error?.message || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    const aiResponse = data.choices[0].message.content;
+                    
+                    // Add AI response to history
+                    conversationHistory.push({
+                        role: 'assistant',
+                        content: aiResponse
+                    });
+                    
+                    // Print AI response in response box
+                    const responseBox = document.createElement('div');
+                    responseBox.className = 'response-box';
+                    responseBox.innerHTML = `<span class="success">${t('ai')}:</span>\n<span class="ai-response">${escapeHtml(aiResponse)}</span>`;
+                    chatOutput.appendChild(responseBox);
+                } else {
+                    throw new Error('Invalid response format');
+                }
+                
+            } catch (error) {
+                thinkingBox.remove();
+                printLine(`<span class="error">[${t('error')}] ${escapeHtml(error.message)}</span>`, 'error');
+            }
+            
+            printLine('', '');
+            isWaiting = false;
+            statusDot.classList.remove('thinking');
+            userInput.value = '';
+            userInput.focus();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        userInput.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                const input = userInput.value.trim();
+                if (!input) return;
+                
+                userInput.value = '';
+                
+                // Handle language switch command
+                if (input.toLowerCase() === 'language' || input === '语言') {
+                    switchLanguage();
+                    return;
+                }
+                
+                if (!selectedModel) {
+                    selectModel(input);
+                } else {
+                    if (input.toLowerCase() === 'exit' || input.toLowerCase() === 'quit' || input === '退出') {
+                        printLine(`<span class="warning">${t('exiting')}</span>`, '');
+                        printLine(`<span class="success">${t('goodbye')}</span>`, '');
+                        setTimeout(() => {
+                            location.reload();
+                        }, 1500);
+                        return;
+                    }
+                    await sendMessage(input);
+                }
+            }
+        });
+
+        // Keep focus on input
+        document.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'INPUT') {
+                userInput.focus();
+            }
+        });
+
+        // Initialize
+        userInput.focus();
+    </script>
+</body>
+</html>
